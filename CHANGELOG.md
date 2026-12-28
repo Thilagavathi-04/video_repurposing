@@ -5,6 +5,12 @@ All notable changes to the **Intelligent Multi-Video Content Repurposing System*
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-28
+
+### Added
+- Frontend chatbot-style upload & session history persisted in `localStorage` (`frontend/src/storage/history.ts`, `frontend/src/components/HistorySidebar.tsx`).
+- Direct file upload support (`uploadAndRunJob` in `frontend/src/api/client.ts`) alongside sample runs, with `+ New`, per-session delete, and clear-history controls in `frontend/src/App.tsx`.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

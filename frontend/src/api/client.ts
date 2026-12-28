@@ -59,3 +59,21 @@ export async function populateSampleJob(requestedCount: number): Promise<JobReco
   if (!res.ok) throw new Error("Failed to populate sample job");
   return res.json();
 }
+
+export async function uploadAndRunJob(
+  file: File,
+  requestedCount: number,
+  targetDurationSeconds: number
+): Promise<JobRecord> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("requested_count", String(requestedCount));
+  formData.append("target_duration_seconds", String(targetDurationSeconds));
+
+  const res = await fetch(`${API_BASE}/jobs/upload`, {
+    method: "POST",
+    body: formData
+  });
+  if (!res.ok) throw new Error("Failed to upload and run repurposing job");
+  return res.json();
+}

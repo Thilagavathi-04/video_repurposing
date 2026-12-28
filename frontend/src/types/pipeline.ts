@@ -180,3 +180,15 @@ export interface JobSummary {
   source_filename: string | null;
   created_at: string;
 }
+
+export interface ChatHistoryEntry {
+  id: string;
+  title: string;
+  sourceFilename: string;
+  inputType: "upload" | "sample";
+  fileSizeBytes?: number;
+  requestedCount: number;
+  createdAt: string;
+  status: string;
+  job: JobRecord | null;
+}
