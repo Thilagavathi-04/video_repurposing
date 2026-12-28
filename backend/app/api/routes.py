@@ -72,28 +72,55 @@ async def health_check(settings: Annotated[Settings, Depends(get_settings)]) -> 
 
 
 @router.get("/samples", response_model=list[SampleVideoInfo])
-async def list_samples() -> list[SampleVideoInfo]:
+async def list_samples(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> list[SampleVideoInfo]:
+    if not settings.dry_run:
+        return []
     return SAMPLE_CATALOG
+
+
+async def _run_job_background(
+    orchestrator: PipelineOrchestrator,
+    job_id: str,
+    target_duration_seconds: int,
+) -> None:
+    try:
+        await orchestrator.run_job(job_id, target_duration_seconds=target_duration_seconds)
+    except Exception:
+        # PipelineOrchestrator.run_job already logs and persists JobStatus.FAILED + error_message
+        pass
 
 
 @router.post("/jobs", response_model=JobRecord)
 async def create_and_run_job(
     request: CreateJobRequest,
+    background_tasks: BackgroundTasks,
     orchestrator: Annotated[PipelineOrchestrator, Depends(get_orchestrator)],
     settings: Annotated[Settings, Depends(get_settings)],
+    background: bool = False,
 ) -> JobRecord:
     source_path = settings.upload_dir / request.source_filename
-    if request.use_sample or settings.dry_run:
-        # In dry-run mode, ensure a placeholder source path exists if not uploaded
+    if settings.dry_run:
         if not source_path.exists():
             source_path.parent.mkdir(parents=True, exist_ok=True)
             source_path.write_bytes(b"DRY_RUN_SOURCE_VIDEO_PLACEHOLDER")
+    elif not source_path.exists():
+        raise HTTPException(
+            status_code=400,
+            detail=f"Source file '{request.source_filename}' not found. Upload a real video.",
+        )
 
     job = orchestrator.create_job(
         source_filename=request.source_filename,
         file_path=source_path,
         requested_count=request.requested_count,
     )
+    if background:
+        background_tasks.add_task(
+            _run_job_background, orchestrator, job.job_id, request.target_duration_seconds
+        )
+        return job
     return await orchestrator.run_job(
         job.job_id, target_duration_seconds=request.target_duration_seconds
     )
@@ -101,11 +128,13 @@ async def create_and_run_job(
 
 @router.post("/jobs/upload", response_model=JobRecord)
 async def upload_and_run_job(
+    background_tasks: BackgroundTasks,
     orchestrator: Annotated[PipelineOrchestrator, Depends(get_orchestrator)],
     settings: Annotated[Settings, Depends(get_settings)],
     file: UploadFile = File(...),
     requested_count: int = Form(3),
     target_duration_seconds: int = Form(30),
+    background: bool = False,
 ) -> JobRecord:
     filename = file.filename or "uploaded_video.mp4"
     dest = settings.upload_dir / filename
@@ -118,6 +147,11 @@ async def upload_and_run_job(
         file_path=dest,
         requested_count=requested_count,
     )
+    if background:
+        background_tasks.add_task(
+            _run_job_background, orchestrator, job.job_id, target_duration_seconds
+        )
+        return job
     return await orchestrator.run_job(
         job.job_id, target_duration_seconds=target_duration_seconds
     )
@@ -129,6 +163,11 @@ async def populate_sample_job(
     settings: Annotated[Settings, Depends(get_settings)],
     requested_count: int = 3,
 ) -> JobRecord:
+    if not settings.dry_run:
+        raise HTTPException(
+            status_code=400,
+            detail="Sample dummy data is disabled when DRY_RUN=false. Please upload a real video.",
+        )
     sample = SAMPLE_CATALOG[0]
     sample_path = settings.upload_dir / sample.filename
     sample_path.parent.mkdir(parents=True, exist_ok=True)

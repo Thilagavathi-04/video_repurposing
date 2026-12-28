@@ -41,15 +41,28 @@ class Settings(BaseSettings):
         default="https://api.twelvelabs.io/v1.3", alias="TWELVELABS_BASE_URL"
     )
     twelvelabs_index_id: str = Field(default="", alias="TWELVELABS_INDEX_ID")
-    twelvelabs_model_name: str = Field(default="pegasus1.2", alias="TWELVELABS_MODEL_NAME")
+    twelvelabs_model_name: str = Field(default="pegasus1.5", alias="TWELVELABS_MODEL_NAME")
 
     # Google Gemini LLM Reasoning & Video Generation
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
-    gemini_reasoning_model: str = Field(default="gemini-2.5-pro", alias="GEMINI_REASONING_MODEL")
-    gemini_fast_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_FAST_MODEL")
+    gemini_reasoning_model: str = Field(default="gemini-3.5-flash", alias="GEMINI_REASONING_MODEL")
+    gemini_fast_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_FAST_MODEL")
     gemini_video_model: str = Field(
         default="veo-2.0-generate-001", alias="GEMINI_VIDEO_MODEL"
     )
+
+    def model_post_init(self, __context: Any) -> None:
+        for attr in (
+            "data_dir",
+            "artifact_dir",
+            "upload_dir",
+            "sqlite_db_path",
+            "config_path",
+            "prompts_path",
+        ):
+            p = getattr(self, attr)
+            if not p.is_absolute():
+                setattr(self, attr, (REPO_ROOT / p).resolve())
 
     def ensure_directories(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

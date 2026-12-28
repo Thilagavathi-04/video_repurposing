@@ -168,6 +168,7 @@ export interface JobRecord {
   uniqueness_report: UniquenessValidationReport | null;
   outputs: DeliveredVideoOutput[];
   evaluation: EvaluationMetrics | null;
+  error_message?: string | null;
   created_at: string;
 }
 

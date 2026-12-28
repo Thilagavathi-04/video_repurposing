@@ -5,6 +5,14 @@ All notable changes to the **Intelligent Multi-Video Content Repurposing System*
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-28
+
+### Fixed
+- Updated default Gemini models in `.env`, `.env.example`, and `backend/app/config.py` from deprecated `gemini-2.5-pro` / `gemini-2.5-flash` to `gemini-3.5-flash` / `gemini-3.5-flash-lite`, and resolved relative data/config paths against `REPO_ROOT`.
+- Added async `asyncio.to_thread` execution, masked API key usage logging, and Gemini multimodal video-understanding fallback (`analyze_video_timeline`) in `backend/app/providers/gemini.py`.
+- Added masked `TWELVELABS_API_KEY` logging and graceful fallback to Gemini multimodal / dry-run analysis on TwelveLabs API errors (e.g., 401 invalid/expired key) in `backend/app/providers/twelvelabs.py`.
+- Added startup configuration logging in `backend/app/main.py` to surface active `DRY_RUN` mode, masked API keys, and model names.
+
 ## [0.7.1] - 2026-12-28
 
 ### Fixed

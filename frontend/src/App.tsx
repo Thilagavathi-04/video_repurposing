@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   fetchHealth,
+  fetchJobDetail,
   fetchSamples,
   populateSampleJob,
   runSampleJob,
@@ -48,6 +49,9 @@ export default function App() {
 
   const activeEntry = history.find((e) => e.id === activeEntryId) ?? null;
   const activeJob: JobRecord | null = activeEntry?.job ?? null;
+  const isLiveMode = health ? !health.dry_run : false;
+  const isTerminalStatus = (status: string) =>
+    status === "completed" || status === "partial_completed" || status === "failed";
 
   useEffect(() => {
     Promise.all([fetchHealth(), fetchSamples()])
@@ -58,6 +62,30 @@ export default function App() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to connect to backend"));
   }, []);
+
+  useEffect(() => {
+    if (!activeEntry || !activeJob || isTerminalStatus(activeJob.status)) {
+      return;
+    }
+    const timer = window.setInterval(async () => {
+      try {
+        const updated = await fetchJobDetail(activeJob.job_id);
+        setHistory((prev) =>
+          upsertHistoryEntry(prev, {
+            ...activeEntry,
+            status: updated.status,
+            job: updated
+          })
+        );
+        if (isTerminalStatus(updated.status)) {
+          setLoading(false);
+        }
+      } catch {
+        // Keep polling on transient network hiccups
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [activeEntry?.id, activeJob?.job_id, activeJob?.status]);
 
   const recordRunInHistory = (
     entryId: string,
@@ -123,6 +151,9 @@ export default function App() {
       );
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+      if (isTerminalStatus(job.status)) {
+        setLoading(false);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Pipeline execution failed";
       setError(msg);
@@ -136,7 +167,6 @@ export default function App() {
         "failed",
         selectedFile?.size
       );
-    } finally {
       setLoading(false);
     }
   };
@@ -242,25 +272,27 @@ export default function App() {
               />
             </div>
 
-            <div style={{ flex: "1 1 240px" }}>
-              <label htmlFor="sample-select" style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>
-                Or Select Sample Source
-              </label>
-              <select
-                id="sample-select"
-                className="select"
-                style={{ width: "100%" }}
-                disabled={selectedFile !== null}
-                value={selectedSample}
-                onChange={(e) => setSelectedSample(e.target.value)}
-              >
-                {samples.map((s) => (
-                  <option key={s.sample_id} value={s.filename}>
-                    {s.title} ({Math.round(s.duration_seconds / 60)}m)
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isLiveMode && samples.length > 0 && (
+              <div style={{ flex: "1 1 240px" }}>
+                <label htmlFor="sample-select" style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>
+                  Or Select Sample Source
+                </label>
+                <select
+                  id="sample-select"
+                  className="select"
+                  style={{ width: "100%" }}
+                  disabled={selectedFile !== null}
+                  value={selectedSample}
+                  onChange={(e) => setSelectedSample(e.target.value)}
+                >
+                  {samples.map((s) => (
+                    <option key={s.sample_id} value={s.filename}>
+                      {s.title} ({Math.round(s.duration_seconds / 60)}m)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label htmlFor="count-input" style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 6 }}>
@@ -278,18 +310,25 @@ export default function App() {
               />
             </div>
 
-            <button type="button" className="btn" disabled={loading} onClick={handleRunPipeline}>
+            <button
+              type="button"
+              className="btn"
+              disabled={loading || (isLiveMode && selectedFile === null)}
+              onClick={handleRunPipeline}
+            >
               {loading ? "Running Pipeline..." : selectedFile ? "Upload & Generate" : "Generate N Videos"}
             </button>
 
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={loading}
-              onClick={handlePopulateSample}
-            >
-              Populate Sample Run
-            </button>
+            {!isLiveMode && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={loading}
+                onClick={handlePopulateSample}
+              >
+                Populate Sample Run
+              </button>
+            )}
           </div>
         </section>
 
@@ -307,7 +346,7 @@ export default function App() {
 
         {activeJob ? (
           <>
-            <PipelineStepper status={activeJob.status} />
+            <PipelineStepper status={activeJob.status} errorMessage={activeJob.error_message} />
 
             <div className="tabs">
               <button

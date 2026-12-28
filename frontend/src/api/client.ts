@@ -32,12 +32,22 @@ export async function fetchJobDetail(jobId: string): Promise<JobRecord> {
   return res.json();
 }
 
+async function parseError(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = await res.json();
+    if (body?.detail) return String(body.detail);
+  } catch {
+    // ignore JSON parse failure
+  }
+  return fallback;
+}
+
 export async function runSampleJob(
   sourceFilename: string,
   requestedCount: number,
   targetDurationSeconds: number
 ): Promise<JobRecord> {
-  const res = await fetch(`${API_BASE}/jobs`, {
+  const res = await fetch(`${API_BASE}/jobs?background=true`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -47,7 +57,7 @@ export async function runSampleJob(
       use_sample: true
     })
   });
-  if (!res.ok) throw new Error("Failed to run repurposing job");
+  if (!res.ok) throw new Error(await parseError(res, "Failed to run repurposing job"));
   return res.json();
 }
 
@@ -56,7 +66,7 @@ export async function populateSampleJob(requestedCount: number): Promise<JobReco
     `${API_BASE}/jobs/populate-sample?requested_count=${requestedCount}`,
     { method: "POST" }
   );
-  if (!res.ok) throw new Error("Failed to populate sample job");
+  if (!res.ok) throw new Error(await parseError(res, "Failed to populate sample job"));
   return res.json();
 }
 
@@ -70,10 +80,10 @@ export async function uploadAndRunJob(
   formData.append("requested_count", String(requestedCount));
   formData.append("target_duration_seconds", String(targetDurationSeconds));
 
-  const res = await fetch(`${API_BASE}/jobs/upload`, {
+  const res = await fetch(`${API_BASE}/jobs/upload?background=true`, {
     method: "POST",
     body: formData
   });
-  if (!res.ok) throw new Error("Failed to upload and run repurposing job");
+  if (!res.ok) throw new Error(await parseError(res, "Failed to upload and run repurposing job"));
   return res.json();
 }
