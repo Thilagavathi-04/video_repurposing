@@ -5,6 +5,11 @@ All notable changes to the **Intelligent Multi-Video Content Repurposing System*
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-28
+
+### Added
+- FastAPI REST server (`backend/app/main.py`) and endpoints (`backend/app/api/routes.py`) for health checks, sample catalog, job creation/upload, sample population, job inspection, and MP4 artifact streaming.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
