@@ -486,7 +486,63 @@ class DryRunVideoGenerator(VideoGeneratorProvider):
 
         ffmpeg_bin = shutil.which("ffmpeg")
         rendered_ok = False
-        if ffmpeg_bin:
+        src_path = Path(source_manifest.file_path)
+
+        # If a real uploaded video file exists (>1KB), extract an actual cropped clip from it!
+        if (
+            ffmpeg_bin
+            and source_manifest.modality == "video"
+            and src_path.exists()
+            and src_path.stat().st_size > 1024
+        ):
+            src_dur = max(1.0, source_manifest.duration_seconds or 30.0)
+            ev_start = (
+                concept.source_evidence[0].start_seconds
+                if concept.source_evidence
+                else 0.0
+            )
+            # Spread clips across the real video duration so each VID-00k gets a distinct segment
+            idx_num = sum(ord(c) for c in concept.video_id) % 7
+            offset = (ev_start + idx_num * max(3.0, src_dur / 8.0)) % max(1.0, src_dur - 5.0)
+            clip_dur = min(duration, max(3.0, src_dur - offset))
+            clip_cmd = [
+                ffmpeg_bin,
+                "-y",
+                "-ss",
+                f"{offset:.2f}",
+                "-i",
+                str(src_path),
+                "-t",
+                f"{clip_dur:.2f}",
+                "-vf",
+                f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "96k",
+                str(output_path),
+            ]
+            try:
+                proc = subprocess.run(
+                    clip_cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=60,
+                    check=False,
+                )
+                if proc.returncode == 0 and output_path.exists() and output_path.stat().st_size > 0:
+                    rendered_ok = True
+                    duration = round(clip_dur, 1)
+            except Exception as exc:
+                logger.warning("FFmpeg real-video clip failed (%s), falling back.", exc)
+
+        if not rendered_ok and ffmpeg_bin:
             cmd = [
                 ffmpeg_bin,
                 "-y",
