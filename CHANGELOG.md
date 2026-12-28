@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to the **Intelligent Multi-Video Content Repurposing System** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-28
+
+### Added
+- Environment configuration templates (`.env.example`, `.env.dryrun`) with `DRY_RUN=true` default.
+- Application and prompt YAML configurations (`config/app.yaml`, `config/prompts.yaml`).
+- Python backend project managed with `uv` (`backend/pyproject.toml`, `backend/requirements.txt`).
+- Pydantic domain contracts (`backend/app/models/contracts.py`, `backend/app/models/api.py`) covering all 6 architecture layers.
+- SQLite job persistence and versioned artifact store (`backend/app/storage/db.py`, `backend/app/storage/artifacts.py`).
+- TwelveLabs, Google Gemini, and deterministic dry-run provider adapters (`backend/app/providers/`).
+- Six-layer pipeline modules and central stateful orchestrator (`backend/app/pipeline/`).

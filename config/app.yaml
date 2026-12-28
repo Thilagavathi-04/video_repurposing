@@ -1,0 +1,50 @@
+# Application Configuration for Multi-Video Content Repurposing System
+app:
+  name: "Intelligent Multi-Video Content Repurposing System"
+  version: "0.1.0"
+  default_target_count: 3
+  max_target_count: 12
+
+video:
+  target_duration_seconds: 30
+  duration_tolerance_seconds: 6
+  speaking_rate_wpm_min: 130
+  speaking_rate_wpm_max: 160
+  target_word_count_min: 55
+  target_word_count_max: 85
+  default_aspect_ratio: "9:16"
+  output_resolution: "1080x1920"
+  dry_run_resolution: "540x960"
+  dry_run_fps: 24
+
+pipeline:
+  segment_window_seconds: 120
+  segment_overlap_seconds: 15
+  max_uniqueness_retries: 3
+  max_qa_repair_retries: 2
+  max_concurrent_productions: 3
+  portfolio_optimization:
+    coverage_weight: 0.35
+    diversity_weight: 0.35
+    quality_weight: 0.30
+    redundancy_penalty_lambda: 0.50
+
+uniqueness:
+  max_semantic_overlap: 0.68
+  max_topic_overlap: 0.75
+  max_takeaway_overlap: 0.60
+  min_marginal_info_value: 0.35
+
+qa:
+  require_evidence_traceability: true
+  min_fidelity_score: 0.75
+  min_media_quality_score: 0.75
+
+providers:
+  twelvelabs:
+    timeout_seconds: 120
+    poll_interval_seconds: 5
+  gemini:
+    temperature_reasoning: 0.3
+    temperature_creative: 0.7
+    timeout_seconds: 120
