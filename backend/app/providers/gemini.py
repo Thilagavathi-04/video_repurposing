@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import json
+import asyncio
 import logging
 from pathlib import Path
 
 from google import genai
 from google.genai import types
+from pydantic import BaseModel
 
 from app.config import Settings
 from app.models.contracts import (
@@ -23,6 +24,10 @@ from app.providers.base import LLMReasoningProvider, VideoGeneratorProvider
 from app.providers.dry_run import DryRunGeminiReasoner, DryRunVideoGenerator
 
 logger = logging.getLogger(__name__)
+
+
+class _OpportunityList(BaseModel):
+    candidates: list[OpportunityCandidate]
 
 
 class GeminiReasoningProvider(LLMReasoningProvider):
@@ -73,11 +78,11 @@ class GeminiReasoningProvider(LLMReasoningProvider):
             contents=prompt,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
+                response_schema=_OpportunityList,
                 temperature=0.5,
             ),
         )
-        raw = json.loads(response.text)
-        return [OpportunityCandidate.model_validate(item) for item in raw]
+        return _OpportunityList.model_validate_json(response.text).candidates
 
     async def generate_script(
         self, concept: ApprovedConcept, target_duration_seconds: int = 30
@@ -104,7 +109,7 @@ class GeminiReasoningProvider(LLMReasoningProvider):
 
 
 class GeminiVideoGenerator(VideoGeneratorProvider):
-    """Google Gemini Veo video generation adapter with FFmpeg dry-run fallback."""
+    """Google Gemini Veo video generation adapter with FFmpeg clip fallback."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -125,31 +130,44 @@ class GeminiVideoGenerator(VideoGeneratorProvider):
                 job_id, concept, script, blueprint, output_path, source_manifest
             )
 
-        # Live Gemini Veo generation path (when DRY_RUN=false and GEMINI_API_KEY is set)
-        client = genai.Client(api_key=self.settings.gemini_api_key)
-        prompt = (
-            f"Create a {concept.target_duration_seconds}s {blueprint.aspect_ratio} "
-            f"short-form video ({blueprint.editing_style}). Narration: {script.full_narration}"
-        )
-        operation = client.models.generate_videos(
-            model=self.settings.gemini_video_model,
-            prompt=prompt,
-        )
-        generated = operation.result
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        if generated and getattr(generated, "generated_videos", None):
-            video_obj = generated.generated_videos[0]
-            video_obj.video.save(str(output_path))
+        try:
+            client = genai.Client(api_key=self.settings.gemini_api_key)
+            prompt = (
+                f"Create a {concept.target_duration_seconds}s {blueprint.aspect_ratio} "
+                f"short-form video ({blueprint.editing_style}). Narration: {script.full_narration}"
+            )
+            operation = client.models.generate_videos(
+                model=self.settings.gemini_video_model,
+                prompt=prompt,
+            )
+            for _ in range(36):
+                if operation.done:
+                    break
+                await asyncio.sleep(5)
+                operation = client.operations.get(operation)
 
-        size_bytes = output_path.stat().st_size if output_path.exists() else 0
-        return RenderedVideoArtifact(
-            video_id=concept.video_id,
-            status=VideoStatus.QA_PASSED,
-            file_path=str(output_path),
-            media_url=f"/api/v1/media/{job_id}/videos/{output_path.name}",
-            duration_seconds=float(concept.target_duration_seconds),
-            file_size_bytes=size_bytes,
-            resolution=blueprint.resolution,
-            provider="gemini_veo",
-            version=1,
+            generated = operation.result
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            if generated and getattr(generated, "generated_videos", None):
+                video_obj = generated.generated_videos[0]
+                client.files.download(file=video_obj.video)
+                video_obj.video.save(str(output_path))
+
+            if output_path.exists() and output_path.stat().st_size > 0:
+                return RenderedVideoArtifact(
+                    video_id=concept.video_id,
+                    status=VideoStatus.QA_PASSED,
+                    file_path=str(output_path),
+                    media_url=f"/api/v1/media/{job_id}/videos/{output_path.name}",
+                    duration_seconds=float(concept.target_duration_seconds),
+                    file_size_bytes=output_path.stat().st_size,
+                    resolution=blueprint.resolution,
+                    provider="gemini_veo",
+                    version=1,
+                )
+        except Exception as exc:
+            logger.warning("Gemini Veo generation failed (%s); falling back to FFmpeg source clip.", exc)
+
+        return await self._dry_run.render_video(
+            job_id, concept, script, blueprint, output_path, source_manifest
         )

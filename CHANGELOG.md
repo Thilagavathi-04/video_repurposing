@@ -5,6 +5,14 @@ All notable changes to the **Intelligent Multi-Video Content Repurposing System*
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-28
+
+### Fixed
+- Resolved `.env` lookup in `backend/app/config.py` to always read from the repository root `.env` regardless of working directory.
+- Added TwelveLabs v1.3 task polling (`GET /tasks/{task_id}`) and structured JSON segment parsing in `backend/app/providers/twelvelabs.py`.
+- Added Pydantic `response_schema` for Gemini opportunity discovery and `operations.get` polling for Gemini Veo video generation in `backend/app/providers/gemini.py`.
+- Added `ffprobe` media inspection in `backend/app/pipeline/ingestion.py` and real `ffmpeg` source-video clipping in `DryRunVideoGenerator` (`backend/app/providers/dry_run.py`) so uploaded videos produce real cropped 9:16 clips instead of blank frames.
+
 ## [0.7.0] - 2026-12-28
 
 ### Added
