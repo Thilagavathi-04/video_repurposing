@@ -1,0 +1,37 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: repurposing-backend
+    env_file:
+      - .env.dryrun
+    environment:
+      - DRY_RUN=true
+      - CONFIG_PATH=/app/config/app.yaml
+      - PROMPTS_PATH=/app/config/prompts.yaml
+      - DATA_DIR=/app/data
+      - ARTIFACT_DIR=/app/data/artifacts
+      - UPLOAD_DIR=/app/data/uploads
+      - SQLITE_DB_PATH=/app/data/repurposing.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: repurposing-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy

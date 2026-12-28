@@ -5,6 +5,12 @@ All notable changes to the **Intelligent Multi-Video Content Repurposing System*
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-28
+
+### Added
+- Dockerfiles for `uv`-powered FastAPI backend (`backend/Dockerfile`), Nginx-served React frontend (`frontend/Dockerfile`, `frontend/nginx.conf`), and `docker-compose.yml`.
+- Lifecycle and verification scripts (`scripts/start_server.sh`, `scripts/stop_server.sh`, `scripts/populate_sample_data.sh`, `scripts/run_tests.sh`, `scripts/run_eval.sh`) and `README.md`.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
