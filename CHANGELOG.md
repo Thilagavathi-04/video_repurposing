@@ -5,6 +5,11 @@ All notable changes to the **Intelligent Multi-Video Content Repurposing System*
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-28
+
+### Added
+- React + TypeScript + Vite dashboard (`frontend/`) featuring pipeline execution stepper, sample video selector, generated videos & scripts grid with HTML5 MP4 playback, Knowledge Base explorer, Evaluation & Uniqueness dashboard, and an accessible native `<dialog>` QA/evidence inspector modal.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added
